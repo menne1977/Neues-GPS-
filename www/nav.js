@@ -245,6 +245,7 @@
     if (A.highway) { o2.use_highways = 0; if (ex.strict) o2.exclude_highways = true; }
     if (A.toll) { o2.use_tolls = 0; if (ex.strict) o2.exclude_tolls = true; }
     if (A.ferry) { o2.use_ferry = 0; if (ex.strict) o2.exclude_ferries = true; }
+    if (A.unpaved) { o2.exclude_unpaved = true; if (o2.use_trails != null) o2.use_trails = 0; }
     return o2;
   }
   async function planCore(a, b, o, fetchFn, progress, ex) {
@@ -315,7 +316,7 @@
     o = Object.assign({ veh: 'auto', curves: 'egal', type: 'normal', scenic: [], avoid: [] }, o || {});
     const av = o.avoid || [], xp = o.polys || [];
     if (o.veh === 'fuss' || !av.length) return planCore(a, b, o, fetchFn, progress, xp.length && o.veh !== 'fuss' ? { polys: xp } : {});
-    const avoid = { highway: av.includes('autobahn'), toll: av.includes('maut'), ferry: av.includes('faehre'), city: av.includes('stadt') };
+    const avoid = { highway: av.includes('autobahn'), toll: av.includes('maut'), ferry: av.includes('faehre'), city: av.includes('stadt'), unpaved: av.includes('schotter') };
     let polys = [], names = [], notes = [];
     if (avoid.city) {
       if (progress) progress('Innenstädte suchen …');
@@ -464,12 +465,14 @@
   function icon(st, o) {
     o = o || {}; const k = (st && st.kind) || 'straight', col = o.col || '#ffffff', bg = o.bg || '#0b1626', sty = o.style || 'klassisch';
     if (sty === 'zeichen') return `<span class="nvemo" style="color:${col}">${ARROW[k] || '⬆'}${k === 'roundabout' && st.exit ? '<sup>' + st.exit + '</sup>' : ''}</span>`;
-    const w = sty === 'schlank' ? 8 : 14, f = (n) => n.toFixed(1);
-    const lay = (el) => sty === 'kontur' ? el(col, w + 7) + el(bg, Math.max(3, w - 5)) : sty === 'klassisch' ? el('rgba(0,0,0,.55)', w + 6) + el(col, w) : el(col, w);
-    const line = (d) => lay((c, sw) => `<path d="${d}" fill="none" stroke="${c}" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round"/>`);
+    const w = sty === 'schlank' ? 8 : sty === 'dick' ? 19 : 14, flow = o.anim === 'lauf', f = (n) => n.toFixed(1);
+    const lay = (el) => sty === 'kontur' ? el(col, w + 7) + el(bg, Math.max(3, w - 5)) : (sty === 'klassisch' || sty === 'dick') ? el('rgba(0,0,0,.55)', w + 6) + el(col, w) : el(col, w);
+    const line0 = (d) => lay((c, sw) => `<path d="${d}" fill="none" stroke="${c}" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round"/>`);
+    // laufende Pfeile: der Weg ist blass, helle Striche laufen von unten bis zur Spitze
+    const line = (d) => (flow ? line0(d).replace(new RegExp('stroke="' + col.replace(/[#()]/g, '\\$&') + '"', 'g'), 'stroke="' + col + '" stroke-opacity=".38"') + `<path class="nvflow" d="${d}" fill="none" stroke="${sty === 'kontur' ? col : col}" stroke-width="${Math.max(5, w - 4)}" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="${Math.round(w * 0.9)} ${Math.round(w * 1.6)}"/>` : line0(d));
     const head = (x, y, dx, dy, s) => { const nx = -dy, ny = dx, pts = [[x + dx * s * 0.95, y + dy * s * 0.95], [x + nx * s * 0.75, y + ny * s * 0.75], [x - nx * s * 0.75, y - ny * s * 0.75]].map((p) => f(p[0]) + ',' + f(p[1])).join(' ');
-      return sty === 'kontur' ? `<polygon points="${pts}" fill="${bg}" stroke="${col}" stroke-width="6" stroke-linejoin="round"/>` : (sty === 'klassisch' ? `<polygon points="${pts}" fill="rgba(0,0,0,.55)" stroke="rgba(0,0,0,.55)" stroke-width="6" stroke-linejoin="round"/>` : '') + `<polygon points="${pts}" fill="${col}" stroke="${col}" stroke-width="2" stroke-linejoin="round"/>`; };
-    const hs = sty === 'schlank' ? 15 : 19;
+      return sty === 'kontur' ? `<polygon points="${pts}" fill="${bg}" stroke="${col}" stroke-width="6" stroke-linejoin="round"/>` : ((sty === 'klassisch' || sty === 'dick') ? `<polygon points="${pts}" fill="rgba(0,0,0,.55)" stroke="rgba(0,0,0,.55)" stroke-width="6" stroke-linejoin="round"/>` : '') + `<polygon points="${pts}" fill="${col}" stroke="${col}" stroke-width="2" stroke-linejoin="round"/>`; };
+    const hs = sty === 'schlank' ? 15 : sty === 'dick' ? 24 : 19;
     let g = '';
     if (k === 'arrive') {
       g = line('M36 90 L36 14') + lay((c, sw) => `<path d="M38 16 L78 28 L38 42 Z" fill="${c}" stroke="${c}" stroke-width="${Math.min(sw, 6)}" stroke-linejoin="round"/>`) + `<circle cx="36" cy="90" r="6" fill="${col}"/>`;

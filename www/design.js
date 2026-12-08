@@ -75,6 +75,13 @@
     if (Array.isArray(e.grad)) e.grad = e.grad.join(','); if (Array.isArray(e.rgrad)) e.rgrad = e.rgrad.join(','); if (Array.isArray(e.bgrad)) e.bgrad = e.bgrad.join(','); if (Array.isArray(e.tgrad)) e.tgrad = e.tgrad.join(',');
     if (e.t === 'needle' && e.width > 6) e.width = e.width / 3;
     if (Array.isArray(e.cyc)) e.cyc = e.cyc.map((c) => (typeof c === 'string' ? { s: normSrc(c) } : Object.assign({}, c, { s: normSrc(c.s || c.src) }))).filter((c) => SRCSET.has(c.s));
+    // Keine runden Instrumente mehr: Bogen, Nadel und Skala werden als gerader Balken gezeichnet (Ausnahme: Element mit keep:true, nur im Design „Tacho Rund Navi“).
+    if ((e.t === 'arc' || e.t === 'needle' || e.t === 'dial') && !e.keep) {
+      e.limitMark = e.t === 'dial' ? e.lim !== false : !!e.lim;
+      e.t = 'bar'; e.dir = e.dir || 'r'; e.radius = e.radius ?? 50; e.segs = 0;
+      e.src = e.src || 'speed'; e.min = e.min ?? 0; e.max = e.max ?? 240;
+      e.color = e.color || '#3ddc97'; e.bg = e.bg || '#1c2840';
+    }
     return e;
   }
   function validate(d, warn) {
@@ -169,8 +176,10 @@
       n.style.cssText = `left:${e.x}%;top:${e.y}%;width:${e.w}%;height:${e.h}%;opacity:${e.op};transform:rotate(${e.rot || 0}deg)`;
       let inner = null;
       const fx = [];
-      if (e.glow) fx.push(`drop-shadow(0 0 calc(var(--u)*${+e.gs || 1.2}) ${csafe(e.glow)})`);
-      if (e.shadow) fx.push('drop-shadow(0 calc(var(--u)*.6) calc(var(--u)*1.1) rgba(0,0,0,.65))');
+      // Zahlen bekommen keinen Schimmer/Schatten mehr (klare, harte Ziffern).
+      const isNum = e.t === 'value';
+      if (e.glow && !isNum) fx.push(`drop-shadow(0 0 calc(var(--u)*${+e.gs || 1.2}) ${csafe(e.glow)})`);
+      if (e.shadow && !isNum) fx.push('drop-shadow(0 calc(var(--u)*.6) calc(var(--u)*1.1) rgba(0,0,0,.65))');
       if (fx.length) n.style.filter = fx.join(' ');
       const sizeCss = `font-size:calc(var(--u)*${e.size || 6});color:${e.color};font-family:${FONTS[e.font] || FONTS.sans};font-weight:${e.weight || 600};justify-content:${e.align === 'l' ? 'flex-start' : e.align === 'r' ? 'flex-end' : 'center'}`;
       switch (e.t) {
@@ -287,11 +296,11 @@
             const lk = nv.look || {}, colr = e.color || ({ blau: '#7cc0ff', weiss: '#ffffff', gelb: '#ffd400', gruen: '#3ef08a', orange: '#ff9f1a' })[lk.col] || '#7cc0ff', sty = e.style || lk.style || 'klassisch';
             const dist = nv.dNext >= 1000 ? (nv.dNext / 1000).toFixed(nv.dNext >= 10000 ? 0 : 1).replace('.', ',') + ' km' : Math.round(nv.dNext / 10) * 10 + ' m';
             const th = (nv.then && lk.then !== 'aus' && e.then !== false) ? nv.then : null, fmD = (d) => (d >= 1000 ? (d / 1000).toFixed(d >= 10000 ? 0 : 1).replace('.', ',') + ' km' : Math.max(10, Math.round(d / 10) * 10) + ' m');
-            const key = [nv.kind, nv.exit, nv.exitAng, dist, nv.street, colr, sty, e.lay, e.box, th ? th.kind + th.exit + fmD(th.d) : ''].join('|');
+            const key = [nv.kind, nv.exit, nv.exitAng, dist, nv.street, colr, sty, e.lay, e.box, lk.anim, th ? th.kind + th.exit + fmD(th.d) : ''].join('|');
             if (o.last !== key) {
-              o.last = key; const ic = api.navIcon ? api.navIcon(nv, { style: sty, col: colr, bg: '#0b1626' }) : '';
+              o.last = key; const ic = api.navIcon ? api.navIcon(nv, { style: sty, col: colr, bg: '#0b1626', anim: lk.anim }) : '';
               n.querySelector('.dz-navi').className = 'dz-navi dz-navi-' + (e.lay || 'quer') + (e.box ? ' dz-navi-box' : '');
-              const tic = th && api.navIcon ? api.navIcon(th, { style: sty, col: colr, bg: '#0b1626' }) : '';
+              const tic = th && api.navIcon ? api.navIcon(th, { style: sty, col: colr, bg: '#0b1626', anim: lk.anim }) : '';
               const thenH = th ? `<em class="nvthen">danach <u>${tic}</u> in ${fmD(th.d)}</em>` : '';
               n.querySelector('.dz-navi').innerHTML = e.lay === 'pfeil' ? `<i>${ic}</i>${thenH}` : `<i>${ic}</i><span><b>${dist}</b><small>${esc(nv.street || '')}</small>${thenH}</span>`;
             }

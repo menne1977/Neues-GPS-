@@ -57,14 +57,20 @@
     tag: { n: 'Tag', bg: '#eef2f6', road: '#b6c0cd', route: '#1a6bff', core: '#8fb8ff', done: '#a0aab8', car: '#0a9d5a', pin: '#e02b20' },
     kontrast: { n: 'Kontrast', bg: '#000000', road: '#707070', route: '#ffd400', core: '#fff3a0', done: '#555555', car: '#00ff88', pin: '#ff4d4d' },
     natur: { n: 'Natur', bg: '#0d1f14', road: '#3f5f48', route: '#ffb703', core: '#ffe29a', done: '#4c6a52', car: '#9cff4d', pin: '#ff6b5a' },
+    auto: { n: 'Automatisch (Tag/Nacht)' },
     grau: { n: 'Grau', bg: '#1c1c1c', road: '#4d4d4d', route: '#e6e6e6', core: '#ffffff', done: '#6e6e6e', car: '#16d17a', pin: '#ff5a4d' }
   };
-  const theme = () => THEMES[A.S.navMap] || THEMES.nacht;
+  const theme = () => { if (A.S.navMap === 'auto') { const h = new Date().getHours(); return h >= 19 || h < 7 ? THEMES.nacht : THEMES.tag; } return THEMES[A.S.navMap] || THEMES.nacht; };
   function setTheme(k) { if (THEMES[k]) { A.S.navMap = k; persist(); renderOpts(); draw(); } }
 
   // ---------- Anzeige: Pfeil-Stil, Farbe, Größe, Hintergrund, Ansage, Platz im Tacho ----------
   const LOOK = {
-    style: [['klassisch', 'Klassisch'], ['schlank', 'Schlank'], ['kontur', 'Umriss'], ['zeichen', 'Zeichen']],
+    style: [['klassisch', 'Klassisch'], ['dick', 'Dick'], ['schlank', 'Schlank'], ['kontur', 'Umriss'], ['zeichen', 'Zeichen']],
+    view: [['voll', 'Karte als Vollbild, Anzeige darüber'], ['geteilt', 'Karte und Anzeige nebeneinander']],
+    anim: [['aus', 'Still'], ['lauf', 'Laufende Pfeile']],
+    lay: [['links', 'Pfeil links'], ['rechts', 'Pfeil rechts'], ['oben', 'Pfeil oben']],
+    me: [['pfeil', '➤ Pfeil'], ['punkt', '● Punkt'], ['auto', '🚗 Auto'], ['motorrad', '🏍 Motorrad'], ['profil', 'Wie Fahrzeug-Profil']],
+    mesz: [['klein', 'Klein'], ['normal', 'Normal'], ['gross', 'Groß']],
     col: [['blau', 'Blau'], ['weiss', 'Weiß'], ['gelb', 'Gelb'], ['gruen', 'Grün'], ['orange', 'Orange']],
     size: [['normal', 'Normal'], ['gross', 'Groß'], ['riesig', 'Sehr groß']],
     bg: [['dunkel', 'Dunkelblau'], ['schwarz', 'Schwarz'], ['hell', 'Hell']],
@@ -72,18 +78,20 @@
     dock: [['oben', 'Leiste oben im Tacho'], ['unten', 'Leiste unten im Tacho'], ['fenster', 'Schwebendes Fenster'], ['design', 'Nur im eigenen Tacho-Design'], ['aus', 'Aus']],
     then: [['an', 'Danach zeigen'], ['aus', 'Danach ausblenden']]
   };
-  const LOOKL = { style: 'Pfeil-Stil', col: 'Pfeil-Farbe', size: 'Schrift und Pfeil', bg: 'Hintergrund', ann: 'Erste Ansage vor dem Abbiegen', dock: 'Navi im Tacho', then: 'Nächste Abbiegung' };
+  const LOOKL = { style: 'Pfeil-Stil', col: 'Pfeil-Farbe', size: 'Schrift und Pfeil', bg: 'Hintergrund', ann: 'Erste Ansage vor dem Abbiegen', dock: 'Navi im Tacho', then: 'Nächste Abbiegung', view: 'Kartenansicht', anim: 'Pfeil-Animation', lay: 'Anordnung im Navi-Fenster', me: 'Symbol auf der Karte', mesz: 'Größe des Kartensymbols' };
   const COL = { blau: '#7cc0ff', weiss: '#ffffff', gelb: '#ffd400', gruen: '#3ef08a', orange: '#ff9f1a' };
   const SIZE = { normal: 1, gross: 1.3, riesig: 1.65 };
   const BG = { dunkel: ['#0b1626f0', '#ffffff', '#0b1626'], schwarz: ['#000000', '#ffffff', '#000000'], hell: ['#f2f5f8f5', '#0b1626', '#f2f5f8'] };
-  const look = () => Object.assign({ style: 'klassisch', col: 'blau', size: 'normal', bg: 'dunkel', ann: '500', dock: 'oben', then: 'an' }, A.S.navLook || {});
+  const look = () => Object.assign({ style: 'klassisch', col: 'blau', size: 'normal', bg: 'dunkel', ann: '500', dock: 'oben', then: 'an', view: 'voll', anim: 'aus', lay: 'links', me: 'pfeil', mesz: 'normal' }, A.S.navLook || {});
   function setLook(patch) { A.S.navLook = Object.assign(look(), patch); persist(); applyLook(); renderOpts(); if (N.st) paint(N.st); return 'Eingestellt.'; }
   const arrowCol = (l) => { const c = COL[l.col] || COL.blau; return l.bg === 'hell' && (l.col === 'weiss' || l.col === 'gelb') ? '#1a5fd6' : c; };
-  const iconOf = (st, small) => { const l = look(); return Nav.icon(st, { style: l.style, col: arrowCol(l), bg: BG[l.bg][2] }); };
+  const iconOf = (st, small) => { const l = look(); return Nav.icon(st, { style: l.style, col: arrowCol(l), bg: BG[l.bg][2], anim: l.anim }); };
   function applyLook() {
     const l = look(), r = document.documentElement.style;
     r.setProperty('--nv-scale', SIZE[l.size] || 1); r.setProperty('--nv-bg', BG[l.bg][0]); r.setProperty('--nv-txt', BG[l.bg][1]); r.setProperty('--nv-col', arrowCol(l));
-    document.body.classList.toggle('nv-nothen', l.then === 'aus');
+    document.body.classList.toggle('nv-nothen', l.then === 'aus'); document.body.classList.toggle('nv-voll', l.view !== 'geteilt');
+    try { window.dispatchEvent(new Event('resize')); } catch (_) { /* egal */ }
+    ['links', 'rechts', 'oben'].forEach((q) => document.body.classList.toggle('nv-lay-' + q, (l.lay || 'links') === q));
     document.body.classList.toggle('nv-big', l.size !== 'normal');
     dock();
   }
@@ -109,7 +117,7 @@
     curves: [['egal', 'Kurven egal'], ['wenig', 'Wenig Kurven'], ['mittel', 'Mittlere Kurven'], ['viele', 'Viele Kurven']],
     type: [['normal', 'Ausgewogen'], ['schnell', 'Schnellste'], ['kurz', 'Kürzeste'], ['sparsam', 'Sparsam'], ['lang', 'Längste'], ['gemuetlich', 'Gemütlich']],
     scenic: [['wald', 'Wald'], ['felder', 'Felder und Wiesen'], ['wasser', 'Wasser'], ['heide', 'Heide']],
-    avoid: [['autobahn', 'Autobahn'], ['maut', 'Mautstraßen'], ['faehre', 'Fähren'], ['stadt', 'Innenstadt umfahren']]
+    avoid: [['autobahn', 'Autobahn'], ['maut', 'Mautstraßen'], ['faehre', 'Fähren'], ['stadt', 'Innenstadt umfahren'], ['schotter', 'Schotter und Feldwege']]
   };
   const LBL = { veh: 'Fahrzeug', curves: 'Kurven (Motorrad)', type: 'Streckenart', scenic: 'Landschaft, bei mir mit Aussicht', avoid: 'Vermeiden' };
   const opts = () => Object.assign({ veh: 'auto', curves: 'egal', type: 'normal', scenic: [], avoid: [] }, A.S.navOpt || {});
@@ -121,10 +129,15 @@
     prevAuto: [['an', 'Vorschau startet nach 12 s von selbst'], ['aus', 'Nur mit „Los“']],
     off: [['an', 'Strecke automatisch offline sichern'], ['aus', 'Nicht sichern']],
     snap: [['an', 'Position auf die Straße einrasten'], ['aus', 'Rohes GPS zeigen']],
-    cam: [['aus', 'Aus'], ['an', 'Feste Blitzer ansagen']]
+    cam: [['aus', 'Aus'], ['an', 'Feste Blitzer ansagen']],
+    brk: [['aus', 'Aus'], ['60', 'Nach 1 Stunde'], ['90', 'Nach 1,5 Stunden'], ['120', 'Nach 2 Stunden'], ['180', 'Nach 3 Stunden']],
+    talk: [['voll', 'Alle Ansagen'], ['kurz', 'Nur Abbiegen und Warnungen']],
+    wx: [['an', 'Beim Start prüfen (Regen, Glätte, Sturm)'], ['aus', 'Nicht prüfen']],
+    lane: [['an', 'Fahrspuren anzeigen (wenn Daten da sind)'], ['aus', 'Aus']],
+    jct: [['an', 'Kreuzungsansicht kurz vor der Abbiegung'], ['aus', 'Aus']]
   };
-  const XL = { rail: 'Warnung vor Bahnübergängen', jam: 'Staus auf der Route (Autobahn)', prev: 'Vor dem Start', prevAuto: 'Vorschau', off: 'Funkloch-Schutz', snap: 'GPS-Anzeige', cam: 'Blitzer-Warnung (für Fahrer verboten, § 23 Abs. 1c StVO – nur Daten aus OpenStreetMap, keine mobilen Blitzer)' };
-  const X = () => Object.assign({ rail: 'unsicher', jam: 'frage', prev: 'an', prevAuto: 'an', off: 'an', snap: 'an', cam: 'aus' }, A.S.navX || {});
+  const XL = { rail: 'Warnung vor Bahnübergängen', jam: 'Staus auf der Route (Autobahn)', prev: 'Vor dem Start', prevAuto: 'Vorschau', off: 'Funkloch-Schutz', snap: 'GPS-Anzeige', brk: 'Pausen-Erinnerung', talk: 'Ansagen', wx: 'Wetter auf der Route', lane: 'Spurassistent', jct: 'Kreuzungsansicht', cam: 'Blitzer-Warnung (für Fahrer verboten, § 23 Abs. 1c StVO – nur Daten aus OpenStreetMap, keine mobilen Blitzer)' };
+  const X = () => Object.assign({ rail: 'unsicher', jam: 'frage', prev: 'an', prevAuto: 'an', off: 'an', snap: 'an', cam: 'aus', brk: 'aus', talk: 'voll', wx: 'an', lane: 'an', jct: 'an' }, A.S.navX || {});
   function setX(patch) { A.S.navX = Object.assign(X(), patch); persist(); renderOpts(); return 'Eingestellt.'; }
   function setSpeech(patch) { A.S.navSpeech = Object.assign(speech(), patch); persist(); renderOpts(); return 'Eingestellt.'; }
   const fold = () => Object.assign({ dir: false, route: false, look: false, map: false, voice: false, extra: false, here: false }, A.S.navFold || {});
@@ -136,7 +149,7 @@
   }
   function optsHTML() {
     const o = opts(), l = look(), fd = fold();
-    const chips = (k, list, on, attr) => `<div class="nsG"><small>${(attr === 'k' ? LBL : LOOKL)[k]}</small><div class="nsC">${list.map(([v, t]) => `<button class="nsChip${on(v) ? ' on' : ''}" data-${attr}="${k}" data-v="${v}">${k === 'style' ? `<i class="nvchip">${Nav.icon({ kind: 'right' }, { style: v, col: arrowCol(l), bg: BG[l.bg][2] })}</i>` : ''}${t}</button>`).join('')}</div></div>`;
+    const chips = (k, list, on, attr) => `<div class="nsG"><small>${(attr === 'k' ? LBL : LOOKL)[k]}</small><div class="nsC">${list.map(([v, t]) => `<button class="nsChip${on(v) ? ' on' : ''}" data-${attr}="${k}" data-v="${v}">${k === 'style' ? `<i class="nvchip">${Nav.icon({ kind: 'right' }, { style: v, col: arrowCol(l), bg: BG[l.bg][2], anim: l.anim })}</i>` : ''}${t}</button>`).join('')}</div></div>`;
     const route = Object.keys(OPT).filter((k) => o.veh === 'fuss' ? k === 'veh' : !(k === 'curves' && o.veh !== 'motorrad'))
       .map((k) => chips(k, OPT[k], (v) => ((k === 'scenic' || k === 'avoid') ? (o[k] || []).includes(v) : o[k] === v), 'k')).join('');
     const lk = Object.keys(LOOK).map((k) => chips(k, LOOK[k], (v) => String(l[k]) === v, 'l')).join('')
@@ -229,7 +242,7 @@
     $('nsRes').addEventListener('click', (e) => {
       const s = e.target.closest('[data-save]'); const h = e.target.closest('[data-i]');
       if (s) { const r = N.results[+s.dataset.ri]; if (r) { setPlace(s.dataset.save, r); A.toast({ home: 'Als Zuhause gespeichert.', work: 'Als Arbeit gespeichert.', fav: 'Als Favorit gespeichert.' }[s.dataset.save], 3000); } return; }
-      if (h) start(N.results[+h.dataset.i]);
+      if (h) { const r0 = N.results[+h.dataset.i]; if (N.pickVia && root.NavPlus) { N.srch = false; layout(); NavPlus.addStop(r0); } else start(r0); }
     });
     $('nsPlaces').addEventListener('toggle', onFold, true);
     $('nsPlaces').addEventListener('click', (e) => {
@@ -276,7 +289,7 @@
       + row('alt', '🔀', 'Andere Route', 'Alternative berechnen')
       + row('share', '📤', 'Ankunft teilen', 'Zeit per Nachricht senden')
       + row('set', '⚙', 'Einstellungen', 'Route, Anzeige, Stimme, Warnungen')
-      + '<div class="mnSec">Zusatzfunktionen</div><div class="mnTiles">'
+      + (root.NavPlus ? NavPlus.menuHTML(row) : '') + '<div class="mnSec">Zusatzfunktionen</div><div class="mnTiles">'
       + tile('rot', DIRS[dirK()][2], 'Karte drehen') + tile('ctr', '🎯', 'Zentrieren') + tile('col', '🎨', 'Kartenfarbe')
       + tile('car', '🚗', 'Zurück zum Auto') + tile('walk', '🚶', 'Zu Fuß weiter') + tile('park', '🅿', 'Hier geparkt') + tile('tacho', '⏱', 'Zum Tacho') + '</div>';
   }
@@ -285,6 +298,7 @@
     const b = e.target.closest('[data-m]'); if (!b) return; const m = b.dataset.m;
     if (m === 'rot') { setDir(null); menuRender(); return; }
     if (m === 'col') { const ks = Object.keys(THEMES); setTheme(ks[(ks.indexOf(A.S.navMap || 'nacht') + 1) % ks.length]); A.toast('Karte: ' + theme().n, 1500); return; }
+    if (root.NavPlus && NavPlus.onMenu(m)) { closeMenu(); return; }
     closeMenu();
     if (m === 'end') stop(true); else if (m === 'off') saveOffline(); else if (m === 'alt') altRoute(); else if (m === 'share') shareEta();
     else if (m === 'ctr') recenter(); else if (m === 'car') backToCar(); else if (m === 'walk') walkOn(); else if (m === 'park') saveHere('park'); else if (m === 'tacho') hide();
@@ -345,11 +359,12 @@
   function commit(dest, rt, info0, o, quiet) {
     const info = Object.assign({}, info0 || {}, { curv: rt.curv || (info0 && info0.curv), scenic: rt.scenic || null });
     N.prev = null; clearInterval(N.prevT);
+    if (!(info0 && info0.gpx)) N.keepRoute = false; if (!(info0 && info0.via)) N.via = null;
     N.info = info; N.desc = info.walk ? 'ein Fußweg' : Nav.describe({ rt, info });
     N.altK = 0; N.dest = dest; N.route = rt; N.ropts = o; N.guide = new Nav.Guide(rt); N.st = null; N.lastRe = Date.now(); N.zoomAuto = true;
     N.pan = { x: 0, y: 0 }; N.offRoads = null; N.jamSeen = {}; N.jamAsk = null; hideAsk(); layout(); hide(); A.onRoute && A.onRoute(true);
     const msg = (o.veh === 'fuss' ? 'Fußweg zu ' : 'Route nach ') + String(dest.name || 'Ziel').split(',')[0] + ': ' + meters(rt.len) + ', etwa ' + sayDur(rt.dur) + '.' + (N.desc && !info.walk ? ' Die Strecke ist ' + N.desc + '.' : '') + (info.noScenic ? ' Landschaftsdaten waren nicht erreichbar.' : '');
-    A.toast(quiet ? 'Los geht’s.' : msg, quiet ? 2500 : 8000); speak((quiet ? '' : msg + ' ') + (rt.steps[0] ? rt.steps[0].say : ''));
+    A.toast(quiet ? 'Los geht’s.' : msg, quiet ? 2500 : 8000); speak((quiet ? '' : msg + ' ') + (rt.steps[0] ? rt.steps[0].say : ''), 'info');
     afterRoute(false); tick(); return msg;
   }
   // ---------- Routenvorschau mit Alternativen (wie Sygic/TomTom) ----------
@@ -360,7 +375,7 @@
     show(); layout(); renderPrev();
     const r0 = res.alts[0], n = res.alts.length;
     const m = 'Route nach ' + String(dest.name || 'Ziel').split(',')[0] + ': ' + meters(r0.len) + ', etwa ' + sayDur(r0.dur) + '.' + (n > 1 ? ' Es gibt ' + (n - 1) + (n === 2 ? ' Alternative.' : ' Alternativen.') : '') + (N.prev.left ? ' Start in ' + N.prev.left + ' Sekunden.' : ' Tippe auf Los.');
-    speak(m);
+    speak(m, 'info');
     if (N.prev.left) N.prevT = setInterval(() => { if (!N.prev) { clearInterval(N.prevT); return; } N.prev.left--; if (N.prev.left <= 0) prevGo(); else { const b = $('npGo'); if (b) b.textContent = 'Los (' + N.prev.left + ')'; } }, 1000);
     return m;
   }
@@ -414,6 +429,7 @@
       if (n) A.toast(n === 1 ? 'Auf der Route: 1 Bahnübergang ohne Schranke' : 'Auf der Route: ' + n + ' Bahnübergänge ohne Schranke', 5000);
     }).catch(() => { /* egal */ });
     if (X().off !== 'aus' && (!keepRoads || !N.offRoads)) autoCache(rt);
+    if (!keepRoads && root.NavPlus) NavPlus.afterRoute(rt);
   }
   // ---------- Warnungen: Bahnübergänge ----------
   const RAILN = { offen: 'Bahnübergang ohne Schranke', gesichert: 'beschrankter Bahnübergang', unbekannt: 'Bahnübergang' };
@@ -512,12 +528,12 @@
     N.srch = false; closeMenu();
     if (N.prev) { prevCancel(); if (!N.route) return 'Vorschau abgebrochen.'; }
     N.jamAsk = null; hideAsk();
-    const was = !!N.route; N.offRoads = null; N.pan = { x: 0, y: 0 }; N.route = null; N.guide = null; N.st = null; N.dest = null;
+    const was = !!N.route; N.offRoads = null; N.pan = { x: 0, y: 0 }; N.route = null; N.guide = null; N.st = null; N.dest = null; N.keepRoute = false; N.via = null; N.pickVia = false;
     layout(); A.onRoute && A.onRoute(false);
     if (was && say) { speak('Navigation beendet.'); A.toast('Navigation beendet.'); }
     return was ? 'Navigation beendet.' : 'Es läuft keine Navigation.';
   }
-  function speak(t) { if (A.S.navVoice === false || !t) return; const sp = speech(), M = MODES[sp.mode] || MODES.normal; A.speak(fun(t, sp.mode), { pitch: M.p, rate: M.r, voice: sp.voice }); }
+  function speak(t, kind) { if (A.S.navVoice === false || !t) return; if (kind === 'info' && X().talk === 'kurz') return; const sp = speech(), M = MODES[sp.mode] || MODES.normal; A.speak(fun(t, sp.mode), { pitch: M.p, rate: M.r, voice: sp.voice }); }
 
   // Zu Fuß weiter: gleiches Ziel, jetzt als Fußweg
   async function walkOn() {
@@ -564,6 +580,8 @@
   }
 
   async function reroute() {
+    if (N.keepRoute) return;
+    if (N.via && N.via.length && root.NavPlus && !N.busy && Date.now() - N.lastRe > 12000) { N.lastRe = Date.now(); return NavPlus.replanVia(); }
     if (N.busy || !N.dest || !here() || Date.now() - N.lastRe < 12000) return;
     N.busy = true; N.lastRe = Date.now();
     try {
@@ -580,7 +598,7 @@
     if (s.say.length) speak(s.say.join('. '));
     if (s.arrived) { const walked = N.ropts && N.ropts.veh === 'fuss', hasCar = !!P().park; speak('Sie haben Ihr Ziel erreicht.' + (walked && hasCar ? ' Für den Rückweg sagen Sie: Zurück zum Auto.' : '')); A.toast(walked && hasCar ? 'Ziel erreicht. Zurück zum Auto: 🚗 tippen.' : 'Ziel erreicht.', 6000); stop(false); return; }
     if (s.off) reroute();
-    paint(s); railCheck(s); camCheck(s); jamCheck(s);
+    paint(s); railCheck(s); camCheck(s); jamCheck(s); if (root.NavPlus) NavPlus.onTick(s);
     if (N.open) {
       $('nsRem').textContent = Nav.fmtDist(s.remain); $('nsEta').textContent = eta(s.remainT); $('nsDur').textContent = Nav.fmtTime(s.remainT);
       draw();
@@ -589,7 +607,7 @@
   let lastKey = '';
   function paint(s) {
     const lv = A.live ? A.live() : null;
-    const key = [s.kind, s.exit, s.exitAng, Nav.fmtDist(s.dNext), s.street || s.text, s.then ? s.then.kind + Nav.fmtDist(s.then.d) : '', look().style, look().col, look().bg].join('|');
+    const key = [s.kind, s.exit, s.exitAng, Nav.fmtDist(s.dNext), s.street || s.text, s.then ? s.then.kind + Nav.fmtDist(s.then.d) : '', look().style, look().col, look().bg, look().anim].join('|');
     if (key !== lastKey) { lastKey = key; const h = bannerHTML(s); $('nmBan').innerHTML = h; $('nsBan').innerHTML = h; }
     $('nmRem').textContent = Nav.fmtDist(s.remain); $('nmEta').textContent = 'an ' + eta(s.remainT); $('nmDir').textContent = lv ? lv.dir : '';
     dock();
@@ -598,7 +616,7 @@
     if (!N.open || !A.live) return;
     const v = A.live();
     $('lvSpeed').textContent = v.speed; $('lvUnit').textContent = v.unit; $('lvLimit').textContent = v.limit;
-    $('spVal').textContent = v.speed; $('spLim').textContent = v.limit; $('nsSpd').classList.toggle('nolim', !/\d/.test(String(v.limit))); $('lvAlt').textContent = v.alt; $('lvAltN').textContent = v.altName; $('lvDir').textContent = v.dir;
+    $('spVal').textContent = v.speed; $('spLim').textContent = v.limit; { const sp = parseFloat(v.speed), lm = parseFloat(v.limit); $('nsSpd').classList.toggle('over', lm > 0 && sp > lm + 2); } $('nsSpd').classList.toggle('nolim', !/\d/.test(String(v.limit))); $('lvAlt').textContent = v.alt; $('lvAltN').textContent = v.altName; $('lvDir').textContent = v.dir;
   }
   function onFix() {
     tick(); if (N.open && !N.route) gpsInfo();
@@ -746,12 +764,38 @@
     // Fahrzeug oder Fußgänger
     g.save(); g.translate(cx, cy); g.rotate((north && hd != null ? hd * Math.PI / 180 : 0) - dirOff()); g.fillStyle = th.car; g.strokeStyle = '#fff'; g.lineWidth = 2.5;
     if (walk) { g.beginPath(); g.arc(0, 0, 11, 0, 7); g.fill(); g.stroke(); g.beginPath(); g.moveTo(0, -22); g.lineTo(7, -11); g.lineTo(-7, -11); g.closePath(); g.fill(); g.stroke(); }
-    else { g.beginPath(); g.moveTo(0, -17); g.lineTo(12, 13); g.lineTo(0, 7); g.lineTo(-12, 13); g.closePath(); g.fill(); g.stroke(); }
+    else drawMe(g, th);
     g.restore();
     // GPS-Plakette
     { const t = 'GPS ±' + Math.round(acc) + ' m', col = acc > 30 ? '#ff4d4f' : acc > 12 ? '#f5b301' : '#22c55e'; g.font = 'bold 13px sans-serif'; const tw = g.measureText(t).width + 24; g.fillStyle = '#000000aa'; g.beginPath(); if (g.roundRect) g.roundRect(10, 10, tw, 26, 13); else g.rect(10, 10, tw, 26); g.fill(); g.fillStyle = col; g.beginPath(); g.arc(22, 23, 4.5, 0, 7); g.fill(); g.fillStyle = '#fff'; g.textAlign = 'left'; g.textBaseline = 'middle'; g.fillText(t, 31, 24); }
     // Maßstab
     const bar = [50, 100, 200, 500, 1000, 2000, 5000].find((m) => m * sc > 60) || 5000; g.fillStyle = th.core; g.fillRect(12, H - 18, bar * sc, 3); g.font = '12px sans-serif'; g.textAlign = 'left'; g.textBaseline = 'alphabetic'; g.fillText(bar >= 1000 ? bar / 1000 + ' km' : bar + ' m', 12, H - 24);
+  }
+
+  // ---------- Symbol auf der Karte: Pfeil, Punkt, Auto oder Motorrad von oben ----------
+  function drawMe(g, th) {
+    const l = look(); let k = l.me || 'pfeil'; if (k === 'profil') k = A.S.veh === 'motorrad' || A.S.veh === 'motoranhaenger' ? 'motorrad' : 'auto';
+    const z = { klein: 0.75, normal: 1, gross: 1.4 }[l.mesz] || 1; g.scale(z, z);
+    const rr = (x, y, w, h, r) => { g.beginPath(); if (g.roundRect) g.roundRect(x, y, w, h, r); else g.rect(x, y, w, h); };
+    g.lineJoin = 'round';
+    if (k === 'punkt') {
+      g.beginPath(); g.moveTo(0, -24); g.lineTo(9, -10); g.lineTo(-9, -10); g.closePath(); g.fillStyle = th.car; g.fill(); g.stroke();
+      g.beginPath(); g.arc(0, 0, 11, 0, 7); g.fillStyle = th.car; g.fill(); g.lineWidth = 3.5; g.strokeStyle = '#fff'; g.stroke();
+    } else if (k === 'auto') {
+      g.shadowColor = '#0008'; g.shadowBlur = 8;
+      g.fillStyle = '#0d0f14'; [[-14, -20], [8, -20], [-14, 9], [8, 9]].forEach((w) => { rr(w[0], w[1], 6, 13, 2); g.fill(); });
+      g.shadowBlur = 8; rr(-11, -27, 22, 54, 9); g.fillStyle = th.car; g.fill(); g.lineWidth = 2.2; g.strokeStyle = '#fff'; g.stroke(); g.shadowBlur = 0;
+      g.fillStyle = 'rgba(8,16,28,.82)'; g.beginPath(); g.moveTo(-8, -9); g.lineTo(8, -9); g.lineTo(7, -17); g.lineTo(-7, -17); g.closePath(); g.fill();
+      rr(-8, -7, 16, 13, 3); g.fill(); g.beginPath(); g.moveTo(-8, 8); g.lineTo(8, 8); g.lineTo(7, 14); g.lineTo(-7, 14); g.closePath(); g.fill();
+      g.fillStyle = '#ffe9a0'; rr(-9, -26, 5, 3.5, 1.5); g.fill(); rr(4, -26, 5, 3.5, 1.5); g.fill(); g.fillStyle = '#ff4d4f'; rr(-9, 23, 5, 3, 1.2); g.fill(); rr(4, 23, 5, 3, 1.2); g.fill();
+    } else if (k === 'motorrad') {
+      g.shadowColor = '#0008'; g.shadowBlur = 8;
+      g.fillStyle = '#0d0f14'; rr(-3.5, -29, 7, 15, 3); g.fill(); rr(-3.5, 14, 7, 15, 3); g.fill();
+      g.shadowBlur = 0; g.strokeStyle = '#0d0f14'; g.lineWidth = 3; g.beginPath(); g.moveTo(-15, -14); g.lineTo(15, -14); g.stroke();
+      g.fillStyle = th.car; g.lineWidth = 2.2; g.strokeStyle = '#fff'; g.beginPath(); g.moveTo(0, -23); g.bezierCurveTo(9, -14, 8, 6, 5, 20); g.lineTo(-5, 20); g.bezierCurveTo(-8, 6, -9, -14, 0, -23); g.closePath(); g.fill(); g.stroke();
+      g.fillStyle = 'rgba(8,16,28,.85)'; g.beginPath(); g.ellipse(0, 1, 8.5, 5.5, 0, 0, 7); g.fill(); g.fillStyle = '#e9eef6'; g.beginPath(); g.arc(0, -3, 5.5, 0, 7); g.fill(); g.strokeStyle = '#0d0f14'; g.lineWidth = 1.5; g.stroke();
+      g.fillStyle = '#ffe9a0'; g.beginPath(); g.arc(0, -25, 2.5, 0, 7); g.fill();
+    } else { g.beginPath(); g.moveTo(0, -17); g.lineTo(12, 13); g.lineTo(0, 7); g.lineTo(-12, 13); g.closePath(); g.fill(); g.stroke(); }
   }
 
   function navState() { const s = N.st; if (!N.route || !s) return null; return { kind: s.kind, exit: s.exit, exitAng: s.exitAng, dNext: s.dNext, street: s.street || s.text || '', then: s.then, remain: s.remain, remainT: s.remainT, look: look() }; }
@@ -761,6 +805,6 @@
     return { navdist: Nav.fmtDist(s.dNext), navturn: s.arrow, navstreet: s.street || s.text || '', navremain: Nav.fmtDist(s.remain), navdur: Nav.fmtTime(s.remainT), naveta: eta(s.remainT), navactive: true };
   }
 
-  function init(api) { A = api; build(); applyLook(); layout(); }
+  function init(api) { A = api; build(); applyLook(); layout(); if (root.NavPlus) NavPlus.init({ A, N, X, opts, here, fromHere, start, commit, layout, speak: (t) => speak(t), draw: () => draw() }); }
   root.NavUI = { prevGo, prevCancel, jamYes, jamNo, setX, setSpeech, setLook, look, navState, dock, backToCar, altRoute, shareEta, setOrient, setDir, recenter, saveOffline, startOffline, setAvoid: (id, on) => { const o = opts(); const l = on ? (o.avoid.includes(id) ? o.avoid : o.avoid.concat(id)) : o.avoid.filter((x) => x !== id); setOpt({ avoid: l }); return l; }, zoomIn: () => zoom(0.55), zoomOut: () => zoom(1.8), zoomAuto: () => { N.zoomAuto = true; draw(); }, setOpt, opts, setTheme, init, show, hide, go, start, stop, onFix, repeat, info, vals, search, saveHere, walkOn, resolve, places: P, active: () => !!N.route, isOpen: () => N.open };
 })(window);
